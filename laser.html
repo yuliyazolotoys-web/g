@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Электрическая цепь</title>
+
+    <style>
+      body {
+        margin: 0;
+        font-family: Arial, sans-serif;
+        background: #1f2937;
+        color: white;
+        text-align: center;
+      }
+
+      h1 {
+        margin: 20px 0;
+      }
+
+      #game {
+        display: grid;
+        grid-template-columns: repeat(5, 80px);
+        grid-template-rows: repeat(5, 80px);
+        gap: 4px;
+        justify-content: center;
+        margin: 20px auto;
+      }
+
+      .cell {
+        width: 80px;
+        height: 80px;
+        background: #374151;
+        border: 2px solid #4b5563;
+        cursor: pointer;
+        position: relative;
+        transition: 0.2s;
+      }
+
+      .cell:hover {
+        background: #475569;
+      }
+
+      svg {
+        width: 100%;
+        height: 100%;
+      }
+
+      #message {
+        font-size: 24px;
+        margin-top: 15px;
+        font-weight: bold;
+      }
+
+      .bulb-on {
+        filter: drop-shadow(0 0 12px yellow);
+      }
+
+      button {
+        padding: 10px 20px;
+        font-size: 18px;
+        cursor: pointer;
+        margin-top: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>🔋 Электрическая цепь 💡</h1>
+
+    <p>Поворачивайте провода кликом мыши и соедините батарейку с лампочкой.</p>
+
+    <div id="game"></div>
+
+    <button onclick="shuffleBoard()">Перемешать</button>
+
+    <div id="message"></div>
+
+    <script>
+      const SIZE = 5;
+
+      const board = [
+        [
+          { type: "battery" },
+          { type: "straight", rot: 1 },
+          { type: "corner", rot: 2 },
+          { type: "empty" },
+          { type: "empty" },
+        ],
+        [
+          { type: "empty" },
+          { type: "empty" },
+          { type: "straight", rot: 0 },
+          { type: "empty" },
+          { type: "empty" },
+        ],
+        [
+          { type: "empty" },
+          { type: "empty" },
+          { type: "corner", rot: 0 },
+          { type: "straight", rot: 1 },
+          { type: "corner", rot: 2 },
+        ],
+        [
+          { type: "empty" },
+          { type: "empty" },
+          { type: "empty" },
+          { type: "empty" },
+          { type: "straight", rot: 0 },
+        ],
+        [
+          { type: "empty" },
+          { type: "empty" },
+          { type: "empty" },
+          { type: "empty" },
+          { type: "bulb" },
+        ],
+      ];
+
+      const game = document.getElementById("game");
+
+      function getConnections(type, rot) {
+        if (type === "straight") {
+          return rot % 2 === 0 ? ["top", "bottom"] : ["left", "right"];
+        }
+
+        if (type === "corner") {
+          switch (rot % 4) {
+            case 0:
+              return ["top", "right"];
+            case 1:
+              return ["right", "bottom"];
+            case 2:
+              return ["bottom", "left"];
+            case 3:
+              return ["left", "top"];
+          }
+        }
+
+        if (type === "battery") {
+          return ["right"];
+        }
+
+        if (type === "bulb") {
+          return ["top"];
+        }
+
+        return [];
+      }
+
+      function drawCell(cell) {
+        if (cell.type === "empty") return "";
+
+        if (cell.type === "battery") {
+          return `
+        <svg viewBox="0 0 80 80">
+        <rect x="20" y="20" width="40" height="40" fill="#22c55e"/>
+        <text x="40" y="48" text-anchor="middle" fill="white" font-size="24">+</text>
+        </svg>`;
+        }
+
+        if (cell.type === "bulb") {
+          return `
+        <svg class="${cell.on ? "bulb-on" : ""}" viewBox="0 0 80 80">
+        <circle cx="40" cy="30" r="18"
+        fill="${cell.on ? "#fde047" : "#9ca3af"}"/>
+        <rect x="30" y="48" width="20" height="15" fill="#6b7280"/>
+        </svg>`;
+        }
+
+        let rotation = cell.rot * 90;
+
+        let path = "";
+
+        if (cell.type === "straight") {
+          path = `<line x1="40" y1="0" x2="40" y2="80"
+        stroke="#fbbf24" stroke-width="10"/>`;
+        }
+
+        if (cell.type === "corner") {
+          path = `
+        <path d="M40 0 L40 40 L80 40"
+        stroke="#fbbf24"
+        stroke-width="10"
+        fill="none"/>`;
+        }
+
+        return `
+    <svg viewBox="0 0 80 80">
+    <g transform="rotate(${rotation} 40 40)">
+    ${path}
+    </g>
+    </svg>`;
+      }
+
+      function render() {
+        game.innerHTML = "";
+
+        board.forEach((row, y) => {
+          row.forEach((cell, x) => {
+            const div = document.createElement("div");
+            div.className = "cell";
+
+            div.innerHTML = drawCell(cell);
+
+            if (cell.type === "straight" || cell.type === "corner") {
+              div.onclick = () => {
+                cell.rot = (cell.rot + 1) % 4;
+                checkCircuit();
+                render();
+              };
+            }
+
+            game.appendChild(div);
+          });
+        });
+      }
+
+      function opposite(dir) {
+        return {
+          top: "bottom",
+          bottom: "top",
+          left: "right",
+          right: "left",
+        }[dir];
+      }
+
+      function move(x, y, dir) {
+        if (dir === "top") return [x, y - 1];
+        if (dir === "bottom") return [x, y + 1];
+        if (dir === "left") return [x - 1, y];
+        return [x + 1, y];
+      }
+
+      function checkCircuit() {
+        board[4][4].on = false;
+
+        const visited = new Set();
+
+        function dfs(x, y) {
+          const key = x + "," + y;
+
+          if (visited.has(key)) return false;
+          visited.add(key);
+
+          const cell = board[y][x];
+          const cons = getConnections(cell.type, cell.rot);
+
+          if (cell.type === "bulb") {
+            return true;
+          }
+
+          for (const dir of cons) {
+            const [nx, ny] = move(x, y, dir);
+
+            if (nx < 0 || ny < 0 || nx >= SIZE || ny >= SIZE) continue;
+
+            const next = board[ny][nx];
+
+            const nextCons = getConnections(next.type, next.rot);
+
+            if (nextCons.includes(opposite(dir))) {
+              if (dfs(nx, ny)) return true;
+            }
+          }
+
+          return false;
+        }
+
+        if (dfs(0, 0)) {
+          board[4][4].on = true;
+          document.getElementById("message").textContent =
+            "🎉 Цепь замкнута! Лампочка горит!";
+        } else {
+          document.getElementById("message").textContent =
+            "Соедините батарейку с лампочкой";
+        }
+      }
+
+      function shuffleBoard() {
+        for (let y = 0; y < SIZE; y++) {
+          for (let x = 0; x < SIZE; x++) {
+            const c = board[y][x];
+
+            if (c.type === "straight" || c.type === "corner") {
+              c.rot = Math.floor(Math.random() * 4);
+            }
+          }
+        }
+
+        checkCircuit();
+        render();
+      }
+
+      checkCircuit();
+      render();
+    </script>
+  </body>
+</html>

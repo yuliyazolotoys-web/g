@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Пятнашки 3×3</title>
+
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: Arial, sans-serif;
+      }
+
+      body {
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        background: #222;
+        color: white;
+      }
+
+      h1 {
+        margin-bottom: 20px;
+      }
+
+      #board {
+        width: 450px;
+        height: 450px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        grid-template-rows: repeat(3, 1fr);
+        gap: 3px;
+        background: #111;
+        border: 4px solid white;
+      }
+
+      .tile {
+        background-image: url("https://picsum.photos/450");
+        background-size: 450px 450px;
+        cursor: grab;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+      }
+
+      .empty {
+        background: none;
+        background-color: #111;
+      }
+
+      button {
+        margin-top: 20px;
+        padding: 10px 20px;
+        font-size: 18px;
+        cursor: pointer;
+      }
+
+      #message {
+        margin-top: 15px;
+        font-size: 24px;
+        color: #00ff7f;
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Пятнашки 3×3</h1>
+
+    <div id="board"></div>
+
+    <button onclick="shuffleBoard()">Перемешать</button>
+
+    <div id="message"></div>
+
+    <script>
+      const board = document.getElementById("board");
+      const message = document.getElementById("message");
+
+      let tiles = [];
+      let draggedIndex = null;
+
+      function createBoard() {
+        board.innerHTML = "";
+        tiles = [];
+
+        for (let i = 0; i < 9; i++) {
+          const tile = document.createElement("div");
+
+          if (i === 8) {
+            tile.className = "empty";
+          } else {
+            tile.className = "tile";
+
+            const row = Math.floor(i / 3);
+            const col = i % 3;
+
+            tile.style.backgroundPosition = `${-col * 150}px ${-row * 150}px`;
+
+            tile.draggable = true;
+
+            tile.addEventListener("dragstart", () => {
+              draggedIndex = tiles.indexOf(tile);
+            });
+
+            tile.addEventListener("dragover", (e) => e.preventDefault());
+
+            tile.addEventListener("drop", (e) => {
+              e.preventDefault();
+              moveTile(tiles.indexOf(tile));
+            });
+          }
+
+          tiles.push(tile);
+          board.appendChild(tile);
+        }
+
+        board.addEventListener("dragover", (e) => e.preventDefault());
+
+        board.addEventListener("drop", (e) => {
+          e.preventDefault();
+
+          const emptyIndex = tiles.findIndex((t) =>
+            t.classList.contains("empty")
+          );
+
+          if (isAdjacent(draggedIndex, emptyIndex)) {
+            swapTiles(draggedIndex, emptyIndex);
+          }
+        });
+
+        shuffleBoard();
+      }
+
+      function isAdjacent(a, b) {
+        const rowA = Math.floor(a / 3);
+        const colA = a % 3;
+
+        const rowB = Math.floor(b / 3);
+        const colB = b % 3;
+
+        return Math.abs(rowA - rowB) + Math.abs(colA - colB) === 1;
+      }
+
+      function moveTile(index) {
+        const emptyIndex = tiles.findIndex((t) =>
+          t.classList.contains("empty")
+        );
+
+        if (isAdjacent(index, emptyIndex)) {
+          swapTiles(index, emptyIndex);
+        }
+      }
+
+      function swapTiles(a, b) {
+        const temp = tiles[a];
+        tiles[a] = tiles[b];
+        tiles[b] = temp;
+
+        renderBoard();
+
+        if (checkWin()) {
+          message.textContent = "🎉 Победа!";
+        }
+      }
+
+      function renderBoard() {
+        board.innerHTML = "";
+
+        tiles.forEach((tile) => {
+          board.appendChild(tile);
+        });
+      }
+
+      function shuffleBoard() {
+        message.textContent = "";
+
+        for (let i = 0; i < 300; i++) {
+          const emptyIndex = tiles.findIndex((t) =>
+            t.classList.contains("empty")
+          );
+
+          const neighbors = [];
+
+          const row = Math.floor(emptyIndex / 3);
+          const col = emptyIndex % 3;
+
+          if (row > 0) neighbors.push(emptyIndex - 3);
+          if (row < 2) neighbors.push(emptyIndex + 3);
+          if (col > 0) neighbors.push(emptyIndex - 1);
+          if (col < 2) neighbors.push(emptyIndex + 1);
+
+          const random =
+            neighbors[Math.floor(Math.random() * neighbors.length)];
+
+          const temp = tiles[random];
+          tiles[random] = tiles[emptyIndex];
+          tiles[emptyIndex] = temp;
+        }
+
+        renderBoard();
+      }
+
+      function checkWin() {
+        for (let i = 0; i < 8; i++) {
+          const tile = tiles[i];
+
+          const originalRow = Math.floor(i / 3);
+          const originalCol = i % 3;
+
+          const pos = tile.style.backgroundPosition;
+
+          const expected = `${-originalCol * 150}px ${-originalRow * 150}px`;
+
+          if (pos !== expected) {
+            return false;
+          }
+        }
+
+        return tiles[8].classList.contains("empty");
+      }
+
+      createBoard();
+    </script>
+  </body>
+</html>

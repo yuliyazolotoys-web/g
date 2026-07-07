@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>🃏 Найди пару Deluxe</title>
+
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: Arial, sans-serif;
+      }
+
+      body {
+        min-height: 100vh;
+        background: linear-gradient(135deg, #74ebd5, #9face6);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 20px;
+      }
+
+      .game {
+        text-align: center;
+        width: 100%;
+        max-width: 700px;
+      }
+
+      h1 {
+        color: white;
+        margin-bottom: 15px;
+        text-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+      }
+
+      .stats {
+        display: flex;
+        justify-content: center;
+        gap: 15px;
+        flex-wrap: wrap;
+        margin-bottom: 20px;
+      }
+
+      .info {
+        background: rgba(255, 255, 255, 0.2);
+        color: white;
+        padding: 10px 15px;
+        border-radius: 10px;
+        font-size: 18px;
+        backdrop-filter: blur(6px);
+      }
+
+      .board {
+        display: grid;
+        grid-template-columns: repeat(5, 80px);
+        gap: 10px;
+        justify-content: center;
+      }
+
+      .card {
+        width: 80px;
+        height: 80px;
+        perspective: 1000px;
+        cursor: pointer;
+      }
+
+      .card-inner {
+        width: 100%;
+        height: 100%;
+        position: relative;
+        transform-style: preserve-3d;
+        transition: transform 0.5s;
+      }
+
+      .card.flipped .card-inner,
+      .card.matched .card-inner {
+        transform: rotateY(180deg);
+      }
+
+      .front,
+      .back {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        border-radius: 12px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        backface-visibility: hidden;
+        font-size: 34px;
+      }
+
+      .front {
+        background: #4f46e5;
+        color: white;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+      }
+
+      .back {
+        background: white;
+        border: 3px solid #4f46e5;
+        transform: rotateY(180deg);
+      }
+
+      .card.matched {
+        animation: pulse 0.5s;
+      }
+
+      @keyframes pulse {
+        0% {
+          transform: scale(1);
+        }
+        50% {
+          transform: scale(1.08);
+        }
+        100% {
+          transform: scale(1);
+        }
+      }
+
+      .win {
+        margin-top: 20px;
+        font-size: 28px;
+        font-weight: bold;
+        color: white;
+      }
+
+      .controls {
+        margin-top: 15px;
+      }
+
+      button {
+        padding: 12px 22px;
+        border: none;
+        border-radius: 10px;
+        cursor: pointer;
+        font-size: 16px;
+        margin: 5px;
+        background: white;
+        color: #4f46e5;
+        font-weight: bold;
+        transition: 0.2s;
+      }
+
+      button:hover {
+        transform: scale(1.05);
+      }
+
+      .confetti {
+        position: fixed;
+        top: -20px;
+        font-size: 25px;
+        animation: fall linear forwards;
+        pointer-events: none;
+      }
+
+      @keyframes fall {
+        to {
+          transform: translateY(110vh) rotate(720deg);
+        }
+      }
+
+      @media (max-width: 600px) {
+        .board {
+          grid-template-columns: repeat(5, 60px);
+          gap: 8px;
+        }
+
+        .card {
+          width: 60px;
+          height: 60px;
+        }
+
+        .front,
+        .back {
+          font-size: 26px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="game">
+      <h1>🃏 Найди пару Deluxe</h1>
+
+      <div class="stats">
+        <div class="info">🎯 Ходы: <span id="moves">0</span></div>
+        <div class="info">⏱ Время: <span id="timer">0</span> сек</div>
+        <div class="info">🏆 Рекорд: <span id="best">—</span></div>
+      </div>
+
+      <div class="board" id="board"></div>
+
+      <div class="win" id="win"></div>
+
+      <div class="controls">
+        <button id="restart">🔄 Играть снова</button>
+      </div>
+    </div>
+
+    <!-- SOUND EFFECTS -->
+
+    <!-- Переворот карточки -->
+    <audio id="flipSound">
+      <source src="YOUR_FLIP_SOUND_URL_HERE.mp3" type="audio/mpeg" />
+    </audio>
+
+    <!-- Правильная пара -->
+    <audio id="matchSound">
+      <source src="YOUR_MATCH_SOUND_URL_HERE.mp3" type="audio/mpeg" />
+    </audio>
+
+    <!-- Ошибка -->
+    <audio id="wrongSound">
+      <source
+        src="https://mp3tourl.com/audio/1782224002002-42a84740-d7ec-4dc4-81fd-39db0b2904bf.mp3"
+        type="audio/mpeg"
+      />
+    </audio>
+
+    <!-- Победа -->
+    <audio id="winSound">
+      <source src="YOUR_WIN_MUSIC_URL_HERE.mp3" type="audio/mpeg" />
+    </audio>
+
+    <!-- Фоновая музыка -->
+    <audio id="bgMusic" loop>
+      <source src="YOUR_BACKGROUND_MUSIC_URL_HERE.mp3" type="audio/mpeg" />
+    </audio>
+
+    <script>
+      const symbols = [
+        "🐶",
+        "🐱",
+        "🐸",
+        "🐼",
+        "🐵",
+        "🦊",
+        "🐰",
+        "🐻",
+        "🦁",
+        "🐯",
+        "🐨",
+        "🐷",
+        "🐮",
+        "🐹",
+        "🐔",
+      ];
+
+      const board = document.getElementById("board");
+      const movesEl = document.getElementById("moves");
+      const winEl = document.getElementById("win");
+      const restartBtn = document.getElementById("restart");
+      const timerEl = document.getElementById("timer");
+      const bestEl = document.getElementById("best");
+
+      let moves = 0;
+      let matchedPairs = 0;
+      let openedCards = [];
+      let lockBoard = false;
+      let seconds = 0;
+      let timerInterval = null;
+
+      const bestScore = localStorage.getItem("memoryBest");
+
+      if (bestScore) {
+        bestEl.textContent = bestScore;
+      }
+
+      function playSound(id) {
+        const sound = document.getElementById(id);
+
+        sound.currentTime = 0;
+
+        sound.play().catch(() => {});
+      }
+
+      function startTimer() {
+        clearInterval(timerInterval);
+
+        seconds = 0;
+
+        timerEl.textContent = "0";
+
+        timerInterval = setInterval(() => {
+          seconds++;
+
+          timerEl.textContent = seconds;
+        }, 1000);
+      }
+
+      function createConfetti() {
+        const emojis = ["🎉", "✨", "🎊", "⭐", "🥳"];
+
+        for (let i = 0; i < 60; i++) {
+          const confetti = document.createElement("div");
+
+          confetti.className = "confetti";
+
+          confetti.textContent =
+            emojis[Math.floor(Math.random() * emojis.length)];
+
+          confetti.style.left = Math.random() * 100 + "vw";
+
+          confetti.style.animationDuration = 3 + Math.random() * 3 + "s";
+
+          document.body.appendChild(confetti);
+
+          setTimeout(() => {
+            confetti.remove();
+          }, 6000);
+        }
+      }
+
+      function startGame() {
+        board.innerHTML = "";
+
+        moves = 0;
+        matchedPairs = 0;
+        openedCards = [];
+        lockBoard = false;
+
+        movesEl.textContent = "0";
+        winEl.textContent = "";
+
+        startTimer();
+
+        let cards = [...symbols, ...symbols];
+
+        cards.sort(() => Math.random() - 0.5);
+
+        cards.forEach((symbol) => {
+          const card = document.createElement("div");
+
+          card.className = "card";
+
+          card.dataset.symbol = symbol;
+
+          card.innerHTML = `
+      <div class="card-inner">
+        <div class="front">?</div>
+        <div class="back">${symbol}</div>
+      </div>
+    `;
+
+          card.addEventListener("click", () => flipCard(card));
+
+          board.appendChild(card);
+        });
+
+        document
+          .getElementById("bgMusic")
+          .play()
+          .catch(() => {});
+      }
+
+      function flipCard(card) {
+        if (lockBoard) return;
+        if (card.classList.contains("flipped")) return;
+        if (card.classList.contains("matched")) return;
+
+        playSound("flipSound");
+
+        card.classList.add("flipped");
+
+        openedCards.push(card);
+
+        if (openedCards.length === 2) {
+          moves++;
+
+          movesEl.textContent = moves;
+
+          const [first, second] = openedCards;
+
+          if (first.dataset.symbol === second.dataset.symbol) {
+            playSound("matchSound");
+
+            first.classList.add("matched");
+            second.classList.add("matched");
+
+            openedCards = [];
+
+            matchedPairs++;
+
+            if (matchedPairs === symbols.length) {
+              clearInterval(timerInterval);
+
+              playSound("winSound");
+
+              createConfetti();
+
+              winEl.textContent = `🎉 Победа! ${moves} ходов, ${seconds} сек`;
+
+              const currentBest = localStorage.getItem("memoryBest");
+
+              if (!currentBest || moves < Number(currentBest)) {
+                localStorage.setItem("memoryBest", moves);
+
+                bestEl.textContent = moves;
+              }
+            }
+          } else {
+            playSound("wrongSound");
+
+            lockBoard = true;
+
+            setTimeout(() => {
+              first.classList.remove("flipped");
+              second.classList.remove("flipped");
+
+              openedCards = [];
+
+              lockBoard = false;
+            }, 900);
+          }
+        }
+      }
+
+      restartBtn.addEventListener("click", startGame);
+
+      startGame();
+    </script>
+  </body>
+</html>
